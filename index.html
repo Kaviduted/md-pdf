@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <title>Markdown → PDF (Continuous)</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Fira+Code:wght@400;500&display=swap"
+        rel="stylesheet" />
+
+    <!-- Highlight.js theme (high contrast) -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/atom-one-dark.min.css">
+
+    <style>
+        /* Layout */
+        :root {
+            --bg: #f7f7f9;
+            --card: #ffffff;
+            --border: #e5e7eb;
+            --accent: #2563eb;
+        }
+
+        html,
+        body {
+            height: 100%;
+            background: var(--bg);
+        }
+
+        .app {
+            display: grid;
+            grid-template-rows: auto 1fr auto;
+            height: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            gap: 12px;
+            padding: 12px;
+        }
+
+        header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1f2937;
+        }
+
+        .panes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            min-height: 0;
+        }
+
+        .pane {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .pane header {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            background: #fafafa;
+        }
+
+        .pane header h2 {
+            margin: 0;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: #374151;
+        }
+
+        .pane .content {
+            padding: 12px;
+            overflow: auto;
+        }
+
+        .controls {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .controls button {
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            cursor: pointer;
+        }
+
+        .controls button.primary {
+            border-color: var(--accent);
+            background: var(--accent);
+            color: white;
+        }
+
+        iframe {
+            width: 100%;
+            height: 420px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+        }
+
+        /* Base styles you provided (with small tweaks) */
+        body {
+            font-family: Barlow, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+            line-height: 1.6;
+            padding: 0;
+            margin: 0;
+            color: #1f2937;
+        }
+
+        pre {
+            background: #1e1e1e;
+            border-radius: 4px;
+            margin: 0.5em 0;
+            padding: 12px;
+            overflow: auto;
+        }
+
+        code {
+            font-family: 'Fira Code', Consolas, Monaco, monospace;
+            font-size: 0.95em;
+        }
+
+        :not(pre)>code {
+            background: #f0f0f0;
+            padding: 2px 4px;
+            border-radius: 3px;
+            color: #e83e8c;
+        }
+
+        img {
+            max-width: 100%;
+        }
+
+        table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 1em 0;
+        }
+
+        th,
+        td {
+            border: 1px solid #ddd;
+            padding: 8px;
+        }
+
+        th {
+            background-color: #f4f4f4;
+        }
+
+        blockquote {
+            border-left: 4px solid #ddd;
+            padding-left: 1em;
+            margin-left: 0;
+            color: #666;
+        }
+
+        h1 {
+            font-size: 2.2em;
+            color: #2c3e50;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 0.5rem;
+            margin: 1.5rem 0;
+        }
+
+        h2 {
+            font-size: 1.8em;
+            color: #34495e;
+            margin: 1.5rem 0;
+        }
+
+        h3 {
+            font-size: 1.4em;
+            color: #455a64;
+            margin: 1rem 0 0.5rem 0;
+        }
+
+        /* High-contrast code tokens */
+        pre code {
+            color: #f8f8f2;
+        }
+
+        .hljs-keyword,
+        .hljs-selector-tag,
+        .hljs-literal,
+        .hljs-section,
+        .hljs-link {
+            color: #ff79c6;
+        }
+
+        .hljs-string,
+        .hljs-title,
+        .hljs-name,
+        .hljs-type,
+        .hljs-attribute {
+            color: #f1fa8c;
+        }
+
+        .hljs-comment {
+            color: #7c8190;
+        }
+
+        /* Document surface for preview */
+        .doc {
+            background: white;
+            color: #111827;
+            margin: 0 auto;
+            padding: 20mm;
+            max-width: 210mm;
+            /* A4 width for readability */
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(0, 0, 0, 0.06);
+        }
+
+        @media print {
+
+            .app>header,
+            .panes>.pane:first-child,
+            .controls,
+            .pdf-viewer {
+                display: none !important;
+            }
+
+            .doc {
+                box-shadow: none;
+                margin: 0;
+                padding: 20mm;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app">
+        <header>
+            <h1>Markdown → PDF (Continuous)</h1>
+            <div class="controls">
+                <button id="sample">Load sample</button>
+                <button id="make-pdf" class="primary">Generate PDF</button>
+            </div>
+        </header>
+
+        <div class="panes">
+            <section class="pane">
+                <header>
+                    <h2>Markdown</h2>
+                </header>
+                <div class="content">
+                    <textarea id="md-input"
+                        style="width:100%; height:100%; min-height:420px; border: none; outline: none; font: 14px/1.5 Barlow, sans-serif;"
+                        placeholder="# Paste your Markdown here"></textarea>
+                </div>
+            </section>
+
+            <section class="pane">
+                <header>
+                    <h2>Preview</h2>
+                </header>
+                <div class="content">
+                    <article id="preview" class="doc"></article>
+                </div>
+            </section>
+        </div>
+
+        <section class="pane pdf-viewer">
+            <header>
+                <h2>Generated PDF</h2>
+            </header>
+            <div class="content">
+                <iframe id="pdf-frame" title="PDF preview"></iframe>
+            </div>
+        </section>
+    </div>
+
+    <!-- Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/lib/common.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+
+    <script>
+        // Configure marked with image renderer adding CORS attributes
+        const renderer = new marked.Renderer();
+        renderer.image = (href, title, text) => {
+            const t = title ? ` title="${title}"` : '';
+            const a = text ? ` alt="${text}"` : '';
+            return `<img src="${href}"${t}${a} crossOrigin="anonymous" referrerpolicy="no-referrer">`;
+        };
+        marked.setOptions({ gfm: true, breaks: false, headerIds: true, mangle: false, renderer });
+
+        const $ = (sel) => document.querySelector(sel);
+        const mdInput = $('#md-input');
+        const preview = $('#preview');
+        const pdfFrame = $('#pdf-frame');
+        const btnSample = $('#sample');
+        const btnMakePdf = $('#make-pdf');
+
+        function render() {
+            const md = mdInput.value;
+            const html = marked.parse(md);
+            preview.innerHTML = html;
+            preview.querySelectorAll('pre code').forEach((el) => {
+                try { hljs.highlightElement(el); } catch { }
+            });
+        }
+
+        mdInput.addEventListener('input', render);
+
+        btnSample.addEventListener('click', () => {
+            mdInput.value = `# Markdown → PDF Demo 😄
+
+This demo shows:
+- Headings, lists, tables, images
+- Inline code \`const x = 42\` and code blocks:
+\`\`\`java
+public class Hello {
+    public static void main(String[] args) {
+        System.out.printf("Name: %-10s Age: %02d%n", "Gayanuka", 7);
+        System.out.println("Hello, continuous PDF 👋");
+    }
+}
+\`\`\`
+
+| Feature | Status |
+|---|---|
+| Emoji | ✅ |
+| Code Highlight | ✅ |
+| Single-page PDF | ✅ |
+
+> Tip: This PDF is generated as one tall page for on-screen reading.
+
+![Sample image](https://picsum.photos/1000/420)
+
+## More Content
+Add enough content to test long documents. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Vivamus aliquet posuere placerat. Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas.
+
+## Even More
+Repeat sections to increase length...
+`;
+            render();
+        });
+
+        // Utilities
+        const pxToMm = (px) => px * 25.4 / 96;
+
+        async function waitForAssets(container) {
+            // Wait for fonts
+            try { await document.fonts.ready; } catch { }
+            // Ensure images are loaded (or fail gracefully)
+            const imgs = Array.from(container.querySelectorAll('img'));
+            await Promise.all(imgs.map(img => {
+                // If already complete, try decode anyway to ensure readiness
+                if ('decode' in img) {
+                    return img.decode().catch(() => { });
+                }
+                if (img.complete) return Promise.resolve();
+                return new Promise((res) => {
+                    img.addEventListener('load', res, { once: true });
+                    img.addEventListener('error', res, { once: true });
+                });
+            }));
+        }
+
+        async function generatePDF() {
+            render();
+
+            // Ensure assets are ready (fonts + images)
+            await waitForAssets(preview);
+
+            // Clone the preview into an off-screen wrapper whose width we control in mm
+            const wrapper = document.createElement('div');
+            wrapper.style.position = 'fixed';
+            wrapper.style.left = '-10000px';
+            wrapper.style.top = '0';
+            wrapper.style.padding = '0';
+            wrapper.style.background = '#fff';
+
+            // Start from a target width (A4 width is comfy for reading)
+            let widthMm = 210;
+            wrapper.style.width = widthMm + 'mm';
+
+            const clone = preview.cloneNode(true);
+            clone.style.maxWidth = 'none';     // allow full wrapper width
+            clone.style.boxShadow = 'none';    // avoid shadows in PDF
+            clone.style.margin = '0';
+            clone.style.padding = '20mm';      // keep document padding
+            wrapper.appendChild(clone);
+            document.body.appendChild(wrapper);
+
+            // Force layout, then measure content ratio
+            const rect = clone.getBoundingClientRect();
+            const elementWidthPx = rect.width;
+            const elementHeightPx = clone.scrollHeight;
+            const ratio = elementHeightPx / elementWidthPx;
+
+            // Respect PDF max dimension (~200 inches ≈ 5080mm)
+            const MAX_PAGE_MM = 5080;
+            let heightMm = widthMm * ratio;
+            if (heightMm > MAX_PAGE_MM) {
+                // Narrow the page to keep height within PDF spec without cropping
+                widthMm = MAX_PAGE_MM / ratio;
+                heightMm = MAX_PAGE_MM;
+                wrapper.style.width = widthMm + 'mm';
+                // Re-measure after width change in case layout reflows
+                await new Promise(r => requestAnimationFrame(r));
+            }
+
+            // Cap html2canvas scale to avoid exceeding browser canvas size limits
+            // Many browsers fail above ~32k px canvas height
+            const MAX_CANVAS_PX = 30000;
+            const baseScale = 2;
+            const elementHeightPxAfter = clone.scrollHeight;
+            const scaleCap = Math.min(baseScale, Math.max(1, MAX_CANVAS_PX / elementHeightPxAfter));
+
+            const opt = {
+                margin: 0,
+                filename: 'markdown.pdf',
+                image: { type: 'png', quality: 0.98 },
+                html2canvas: {
+                    scale: scaleCap,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    // Ensures layout width is respected
+                    windowWidth: wrapper.scrollWidth,
+                    // Avoid viewport scroll offset affecting capture
+                    scrollX: 0,
+                    scrollY: -window.scrollY
+                },
+                jsPDF: {
+                    unit: 'mm',
+                    format: [widthMm, heightMm],
+                    orientation: 'portrait'
+                },
+                pagebreak: { mode: [] }
+            };
+
+            try {
+                await html2pdf().set(opt).from(wrapper).toPdf().get('pdf').then((pdf) => {
+                    const blob = pdf.output('blob');
+                    const url = URL.createObjectURL(blob);
+                    pdfFrame.src = url;
+                });
+            } catch (err) {
+                console.error('PDF generation failed:', err);
+                alert('PDF generation failed. Check the console for details.');
+            } finally {
+                document.body.removeChild(wrapper);
+            }
+        }
+
+        btnMakePdf.addEventListener('click', () => {
+            generatePDF();
+        });
+
+        // Initialize
+        mdInput.value = '# Paste your Markdown here ✨';
+        render();
+    </script>
+</body>
+
+</html>
